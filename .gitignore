@@ -1,0 +1,14 @@
+# Allow-list: everything is ignored except the files named here. Do not add plain files.
+*
+!.gitignore
+!.nojekyll
+!.gitattributes
+!README.md
+!index.html
+!vault.py
+!v/
+!v/salt
+!v/*.bin
+!.github/
+!.github/workflows/
+!.github/workflows/daily.yml

@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Sign in</title>
+<style>
+ body{font:15px system-ui,sans-serif;margin:0;background:#f6f5f2;color:#1c1c1c}
+ form{max-width:340px;margin:18vh auto;padding:0 20px;display:flex;flex-direction:column;gap:10px}
+ input,button{font:inherit;padding:10px 12px;border:1px solid #ccc;border-radius:8px}
+ button{background:#1c1c1c;color:#fff;cursor:pointer}
+ #msg{color:#a4161a;min-height:1.4em}
+</style>
+<form id="login">
+ <input id="u" autocomplete="username" placeholder="Username" required>
+ <input id="p" type="password" autocomplete="current-password" placeholder="Password" required>
+ <button>Sign in</button><div id="msg"></div>
+</form>
+<script>
+const enc=new TextEncoder();
+const get=async path=>{const r=await fetch(path,{cache:"no-store"});if(!r.ok)throw Object.assign(new Error(path),{missing:true});return new Uint8Array(await r.arrayBuffer())};
+async function deriveKey(user,password){
+ const salt=await get("v/salt"), text=enc.encode(user.trim().toLowerCase()+"\n"+password.trim().toLowerCase());
+ const base=await crypto.subtle.importKey("raw",text,"PBKDF2",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:600000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["decrypt"]);
+}
+async function open_(key,name){
+ const raw=await get("v/"+name);
+ const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:raw.slice(0,12),additionalData:enc.encode(name)},key,raw.slice(12));
+ return JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+}
+document.getElementById("login").onsubmit=async e=>{
+ e.preventDefault(); const msg=document.getElementById("msg"); msg.textContent="Checking…";
+ try{
+  const key=await deriveKey(u.value,p.value), app=await open_(key,"app.bin");
+  window.vault=name=>open_(key,name);
+  const style=document.createElement("style"), script=document.createElement("script");
+  style.textContent=app.css; script.textContent=app.js;
+  document.body.innerHTML=app.html; document.head.append(style); document.body.append(script);
+ }catch(err){msg.textContent=err.missing?"Nothing to open yet.":"Wrong username or password."}
+};
+</script>
